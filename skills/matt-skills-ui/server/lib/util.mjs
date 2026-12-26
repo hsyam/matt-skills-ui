@@ -16,7 +16,19 @@ export function run(cmd, args, { cwd, timeout = 20000, input } = {}) {
 
 export const exists = p => fs.access(p).then(() => true, () => false);
 export const readText = p => fs.readFile(p, 'utf8').catch(() => null);
-export async function listDir(p) { try { return await fs.readdir(p, { withFileTypes: true }); } catch { return []; } }
+export async function listDir(p) {
+  try {
+    const ents = await fs.readdir(p, { withFileTypes: true });
+    // follow symlinks so shim roots can point at real folders elsewhere
+    return Promise.all(ents.map(async e => {
+      if (!e.isSymbolicLink()) return e;
+      try {
+        const st = await fs.stat(path.join(p, e.name));
+        return { name: e.name, isDirectory: () => st.isDirectory(), isFile: () => st.isFile() };
+      } catch { return e; }
+    }));
+  } catch { return []; }
+}
 export async function readJson(p, fallback = null) { const t = await readText(p); if (t == null) return fallback; try { return JSON.parse(t); } catch { return fallback; } }
 export async function writeJson(p, v) { await fs.mkdir(path.dirname(p), { recursive: true }); const tmp = p + '.' + process.pid + '.tmp'; await fs.writeFile(tmp, JSON.stringify(v, null, 2)); await fs.rename(tmp, p); }
 
