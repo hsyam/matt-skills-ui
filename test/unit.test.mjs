@@ -6,6 +6,7 @@ import { parseTicketFile, parseMap, readLocal } from '../skills/matt-skills-ui/s
 import { classify, parentFromBody, blockedFromBody } from '../skills/matt-skills-ui/server/lib/github.mjs';
 import { parseQuestion } from '../skills/matt-skills-ui/server/lib/sessions.mjs';
 import { buildModel, oosMatch } from '../skills/matt-skills-ui/server/lib/model.mjs';
+import { readGlossary } from '../skills/matt-skills-ui/server/lib/setup.mjs';
 import { field } from '../skills/matt-skills-ui/server/lib/util.mjs';
 import * as E from '../skills/matt-skills-ui/web/engine.mjs';
 
@@ -109,4 +110,27 @@ test('question parsing from an agent turn', () => {
 test('out-of-scope matching by concept words', () => {
   assert.equal(oosMatch('Dark mode for the storefront', ['dark-mode', 'graphql-api']), 'dark-mode');
   assert.equal(oosMatch('Coupon applies twice', ['dark-mode']), null);
+});
+
+const GLOS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'glossary');
+
+test('readGlossary: heading-style entries ("## Term") parse', async () => {
+  const terms = await readGlossary(GLOS);
+  assert.equal(terms['Heading Term'], 'First paragraph definition for the heading term.');
+});
+
+test('readGlossary: bold-style entries keep parsing, _Avoid_ included', async () => {
+  const terms = await readGlossary(GLOS);
+  assert.equal(terms['Bold Term'], 'Bold definition line. Avoid: confusing synonym');
+});
+
+test('readGlossary: bold wins when both styles define the same term', async () => {
+  const terms = await readGlossary(GLOS);
+  assert.equal(terms['Collision Term'], 'Bold definition wins for collision.');
+});
+
+test('readGlossary: ### subheadings are not terms', async () => {
+  const terms = await readGlossary(GLOS);
+  assert.equal('Not A Term' in terms, false);
+  assert.equal(Object.keys(terms).length, 3);
 });

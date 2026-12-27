@@ -42,6 +42,13 @@ export async function readGlossary(repo) {
       const k = m[1].replace(/:$/, '').trim(); if (!k || terms[k]) continue;
       terms[k] = m[2].trim() + (m[3] ? ` Avoid: ${m[3].trim()}` : '');
     }
+    // Hand-written glossaries often use "## Term" headings with a definition
+    // paragraph instead of the bold convention. Accept both; the bold form wins
+    // when a file defines the same term twice.
+    for (const m of md.matchAll(/^##\s+([^\n#]+?)\s*:?\n+\n?([^\n#][^\n]*)/gm)) {
+      const k = m[1].replace(/:$/, '').trim(); if (!k || terms[k]) continue;
+      terms[k] = m[2].trim();
+    }
   }
   return terms;
 }
